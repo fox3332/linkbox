@@ -79,6 +79,13 @@ button.bad{color:var(--bad)}
 body.hasbar .wrap{padding-bottom:150px}
 body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
 
+/* 링크를 넣고 카테고리를 고르면 화면 맨 위에 뜨는 저장 바 (스크롤해도 따라옴) */
+#sbar{position:fixed;left:0;right:0;top:0;background:var(--card);border-bottom:2px solid var(--ac);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;z-index:16;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#sbar .in{max-width:680px;margin:0 auto;display:flex;gap:10px;align-items:center}
+#sbar button{padding:12px 24px;font-size:16px;flex:0 0 auto}
+#sbar .l1,#sbar .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sbar .l2{color:var(--ac);font-weight:700}
+
 /* 폴더 꾹 누르기 */
 .folder{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .folder.fsel{outline:2px solid var(--ac)}
@@ -203,6 +210,10 @@ body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
     <button id="fClear">해제</button>
   </div>
 </div></div>
+<div id="sbar"><div class="in">
+  <div class="grow"><div class="l1 sub" id="sbarLink"></div><div class="l2" id="sbarInfo"></div></div>
+  <button class="pri" id="sbarSave">저장하기</button>
+</div></div>
 <div id="upZone"></div>
 <div id="msg"></div>
 <div id="modal" class="hide"><div class="box" id="modalBox"></div></div>
@@ -224,7 +235,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v10`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v11`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -337,6 +348,7 @@ function render(){
   $("folder").classList.toggle("hide", r.t==="home");
   if(r.t==="home") renderHome();
   else renderFolder(r);
+  syncSave();
 }
 
 function platMarks(list){
@@ -401,6 +413,7 @@ function renderHome(){
   if(none.length) g.append(plainCard("📄","미분류",none,()=>go("none")));
   const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 새 대분류"; add.onclick=()=>addCategory(""); g.append(add);
   syncFBar();
+  syncSave();
   $("diag").textContent = DIAG;
 }
 
@@ -733,7 +746,19 @@ function openCatModal(l){
 $("modal").onclick=(e)=>{ if(e.target.id==="modal") $("modal").classList.add("hide"); };
 
 /* ---------- 저장 (홈) ---------- */
-function updateFound(){const n=extractUrls($("inp").value).length;$("found").textContent=n?`링크 ${n}개 인식`:"";}
+function updateFound(){const n=extractUrls($("inp").value).length;$("found").textContent=n?`링크 ${n}개 인식`:"";syncSave();}
+function syncSave(){
+  const urls=extractUrls($("inp").value), n=urls.length;
+  const show = authed && route().t==="home" && n>0 && pick.size>0 && !fsel.size;
+  $("sbar").style.display = show ? "block" : "none";
+  if(!show) return;
+  $("sbarLink").textContent = shortUrl(urls[0]) + (n>1 ? ` 외 ${n-1}개` : "");
+  $("sbarInfo").textContent = "→ " + [...pick].map(pathLabel).join(", ");
+}
+$("sbarSave").onclick=async()=>{
+  const b=$("sbarSave"); b.disabled=true;
+  try{ await $("btnSave").onclick(); } finally{ b.disabled=false; }
+};
 $("inp").oninput=updateFound;
 $("q").oninput=renderHome;
 $("fq").oninput=render;
