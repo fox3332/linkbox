@@ -236,7 +236,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v14`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v15`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -321,6 +321,7 @@ async function enter(){
     $("found").textContent = "받은 값: " + decodeURIComponent(location.search).slice(0,160);
   }
   await loadAll();
+  sug={url:"",cats:[]}; updateSuggest();
   autoCheck();
 }
 $("btnLogin").onclick = async ()=>{
@@ -473,6 +474,12 @@ function shortNames(group, names){
 function catPicker(box, set, redraw){
   box.innerHTML="";
   const toggle=(n)=>{ set.has(n)?set.delete(n):set.add(n); redraw(); };
+  if(set===pick && sug.cats.length){
+    const d=document.createElement("div"); d.className="prow";
+    d.innerHTML='<div class="phead" style="color:var(--ok)">✨ 추천</div><div class="pchips"></div>';
+    sug.cats.filter(n=>catRow(n)).forEach(n=>d.lastChild.append(chip(pathLabel(n),set.has(n),()=>toggle(n))));
+    box.append(d);
+  }
   const recent=recentCats(4);
   if(recent.length){
     const d=document.createElement("div"); d.className="prow";
@@ -488,6 +495,7 @@ function catPicker(box, set, redraw){
     const subs=cats.filter(c=>c.name.startsWith(g+"/")).sort((a,b)=>a.sort-b.sort||a.id-b.id).map(c=>c.name);
     const label=shortNames(g,subs);
     subs.sort((a,b)=>(label.get(b)==="일반")-(label.get(a)==="일반"));
+    if(!subs.length && catRow(g)) list.append(chip("여기에 담기",set.has(g),()=>toggle(g)));
     subs.forEach(n=>list.append(chip(label.get(n),set.has(n),()=>toggle(n))));
     const plus=chip("＋",false,()=>addCategory(g,set,redraw)); plus.title=g+"에 소분류 추가"; list.append(plus);
     d.append(head,list); box.append(d);
@@ -495,6 +503,56 @@ function catPicker(box, set, redraw){
   const more=document.createElement("div"); more.className="chips";
   more.append(chip("＋ 새 대분류",false,()=>addCategory("",set,redraw)));
   box.append(more);
+}
+
+/* ---------- 벤치채널: 채널 주소를 저장하면 '벤치채널' 폴더에 자동으로 담는다 ---------- */
+const BENCH="벤치채널";
+const isChannel=(u)=>/^https?:\/\/(www\.|m\.)?(youtube\.com\/(@|channel\/|c\/|user\/)|tiktok\.com\/@[^\/?#]+\/?([?#]|$)|xiaohongshu\.com\/user\/profile\/)/i.test(u);
+const withBench=(u,list)=>isChannel(u) ? [...new Set([...list,BENCH])] : list;
+
+/* ---------- 카테고리 추천: 전에 저장한 링크 중 제목이 비슷한 것들이 어디 있는지 본다 (무료, 폰 안에서 계산) ---------- */
+const STOP=new Set(["shorts","short","fyp","foryou","foryoupage","viral","video","tiktok","youtube","the","and","for","you","this","with","that","추천"]);
+function words(t){
+  const out=new Set();
+  (String(t||"").toLowerCase().match(/[a-z]{3,}|[가-힣]{2,}|[\u3040-\u30ff]{2,}|[\u4e00-\u9fff]{2,}/g)||[]).forEach(w=>{
+    if(STOP.has(w)) return;
+    if(/^[a-z]/.test(w)) out.add(w);
+    else for(let i=0;i<w.length-1;i++) out.add(w.slice(i,i+2));   // 한글·일본어·중국어는 두 글자씩
+  });
+  return out;
+}
+function suggestCats(title, max=3){
+  const mine=words(title); if(!mine.size) return [];
+  const have=new Set(cats.map(c=>c.name));
+  const docs=links.filter(l=>l.title && l.categories.length).map(l=>[l,words(l.title)]);
+  const df=new Map(); docs.forEach(([,w])=>w.forEach(x=>df.set(x,(df.get(x)||0)+1)));
+  const near=docs.map(([l,w])=>{ let v=0; mine.forEach(x=>{ if(w.has(x)) v+=Math.log(1+docs.length/df.get(x))**2; }); return [l, v/Math.sqrt(w.size||1)]; })
+    .filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const score=new Map(), add=(c,v)=>score.set(c,(score.get(c)||0)+v);
+  near.forEach(([l,v])=>l.categories.forEach(c=>{ if(have.has(c) && c!==BENCH) add(c,v); }));
+  const low=title.toLowerCase(), top=Math.max(5,...score.values());
+  cats.forEach(c=>{   // 제목에 폴더 이름이 그대로 들어 있으면 점수를 더 준다
+    const i=c.name.indexOf("/"); if(i<0) return;
+    const k=shortNames(c.name.slice(0,i),[c.name]).get(c.name).toLowerCase();
+    if(k.length>=2 && k!=="일반" && low.includes(k)) add(c.name,top*1.2);
+  });
+  const best=[...score].sort((a,b)=>b[1]-a[1]);
+  if(!best.length || best[0][1]<3) return [];
+  return best.filter(a=>a[1]>=best[0][1]*0.25).slice(0,max).map(a=>a[0]);
+}
+let sug={url:"",cats:[]};
+async function updateSuggest(){
+  const text=$("inp").value, url=extractUrls(text)[0]||"";
+  if(url===sug.url) return;
+  const had=sug.cats.length;
+  sug={url,cats:[]};
+  if(had) catPicker($("pickCats"),pick,renderHome);
+  if(!url || isChannel(url)) return;
+  const x=await lookup({url,platform:platformOf(url)});
+  if(sug.url!==url) return;
+  const title=((x&&x.title)||"")+" "+text.replace(/https?:\/\/\S+/g," ");
+  sug.cats=suggestCats(title);
+  if(sug.cats.length) catPicker($("pickCats"),pick,renderHome);
 }
 
 function folderRows(r){
@@ -756,14 +814,14 @@ function openCatModal(l){
 $("modal").onclick=(e)=>{ if(e.target.id==="modal") $("modal").classList.add("hide"); };
 
 /* ---------- 저장 (홈) ---------- */
-function updateFound(){const n=extractUrls($("inp").value).length;$("found").textContent=n?`링크 ${n}개 인식`:"";syncSave();}
+function updateFound(){const n=extractUrls($("inp").value).length;$("found").textContent=n?`링크 ${n}개 인식`:"";syncSave();if(authed) updateSuggest();}
 function syncSave(){
   const urls=extractUrls($("inp").value), n=urls.length;
-  const show = authed && route().t==="home" && n>0 && pick.size>0 && !fsel.size;
+  const show = authed && route().t==="home" && n>0 && (pick.size>0 || urls.every(isChannel)) && !fsel.size;
   $("sbar").style.display = show ? "block" : "none";
   document.body.classList.toggle("hassave", show);
   if(!show) return;
-  $("sbarInfo").textContent = (n>1 ? `링크 ${n}개 → ` : "→ ") + [...pick].map(pathLabel).join(" + ");
+  $("sbarInfo").textContent = (n>1 ? `링크 ${n}개 → ` : "→ ") + [...new Set([...pick, ...(urls.some(isChannel)?[BENCH]:[])])].map(pathLabel).join(" + ");
 }
 $("sbarSave").onclick=async()=>{
   const b=$("sbarSave"); b.disabled=true;
@@ -777,7 +835,8 @@ $("btnPaste").onclick=async()=>{
   catch{ toast("붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣어 주세요."); }
 };
 async function saveUrls(urls, categories, memo){
-  const rows=urls.map(u=>({url:u,platform:platformOf(u),memo:memo||"",categories}));
+  if(urls.some(isChannel)) await ensureRows(BENCH);
+  const rows=urls.map(u=>({url:u,platform:platformOf(u),memo:memo||"",categories:withBench(u,categories)}));
   // 이미 있는 링크는 카테고리를 합쳐 준다
   const have = links.filter(l=>urls.includes(l.url));
   const fresh = rows.filter(r=>!have.some(h=>h.url===r.url));
@@ -788,7 +847,7 @@ async function saveUrls(urls, categories, memo){
     added=data.length;
   }
   for(const h of have){
-    const merge=[...new Set([...h.categories,...categories])];
+    const merge=[...new Set([...h.categories,...withBench(h.url,categories)])];
     if(merge.length!==h.categories.length){
       const {error}=await sb.from("links").update({categories:merge,updated_at:new Date().toISOString()}).eq("id",h.id);
       if(!error) merged++;
