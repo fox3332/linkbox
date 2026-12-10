@@ -30,8 +30,11 @@ button.bad{color:var(--bad)}
 .chip.on{background:var(--ac);border-color:var(--ac);color:#06121f;font-weight:600}
 .sub{color:var(--sub);font-size:13px}
 .hide{display:none!important}
-.chip.open{border-color:var(--ac);color:var(--ac);font-weight:600}
-.subbox{border:1px solid var(--ac);border-radius:12px;padding:0 10px;margin-bottom:10px}
+.prow{display:flex;gap:8px;border-top:1px solid var(--line);padding:8px 0;align-items:flex-start}
+.phead{flex:0 0 66px;font-weight:700;font-size:13px;padding:5px 0;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;user-select:none}
+.phead.on{color:var(--ac)}
+.phead.on::before{content:"✓ "}
+.pchips{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:648px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:none;z-index:30}
 
 /* 폴더 격자 */
@@ -128,7 +131,7 @@ body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
         <button id="btnPaste">📋 붙여넣기</button>
         <span class="sub" id="found"></span>
       </div>
-      <div class="sub" style="margin-top:10px">카테고리 (여러 개 선택 가능)</div>
+      <div class="sub" style="margin-top:10px">카테고리 (여러 개 선택 가능 · 왼쪽 큰 이름도 눌러져요)</div>
       <div id="pickCats" style="margin-top:6px"></div>
       <input id="memo" type="text" placeholder="메모 (선택)">
       <div class="row" style="margin-top:10px"><button class="pri" id="btnSave">저장</button></div>
@@ -221,7 +224,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v9`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v10`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -429,8 +432,7 @@ function renderSearch(q){
   });
 }
 
-/* ---------- 폴더 고르기: 고른 것 · 최근 쓴 것 · 대분류(누르면 소분류가 펼쳐짐) ---------- */
-let openGroup="";
+/* ---------- 폴더 고르기: 대분류마다 한 줄, 소분류를 가로로 모두 펼쳐 놓는다 ---------- */
 function recentCats(n){
   const have=new Set(cats.map(c=>c.name)), out=[];
   for(const l of links){
@@ -439,34 +441,43 @@ function recentCats(n){
   }
   return out.slice(0,n);
 }
+/* 대분류 안에서는 겹치는 말을 빼고 짧게: 날먹 안의 '음악날먹'→'음악', '날먹형'→'일반' */
+function shortNames(group, names){
+  const full=(n)=>pathLabel(n.slice(group.length+1));
+  const cut=(n)=>{
+    const t=full(n);
+    if(!t.includes(group)) return t;
+    const r=t.split(group).join("").replace(/^[\s\-_,·]+|[\s\-_,·]+$/g,"");
+    return (!r || r==="형") ? "일반" : r;
+  };
+  const count={}; names.forEach(n=>{ const k=cut(n); count[k]=(count[k]||0)+1; });
+  return new Map(names.map(n=>[n, count[cut(n)]>1 ? full(n) : cut(n)]));
+}
 function catPicker(box, set, redraw){
   box.innerHTML="";
   const toggle=(n)=>{ set.has(n)?set.delete(n):set.add(n); redraw(); };
-  const line=(label,parent=box)=>{
-    const h=document.createElement("div"); h.className="sub"; h.textContent=label; parent.append(h);
-    const d=document.createElement("div"); d.className="chips"; d.style.marginTop="5px"; parent.append(d); return d;
-  };
-  if(set.size){ const d=line("고른 폴더 (누르면 빠져요)"); [...set].forEach(n=>d.append(chip(pathLabel(n)+" ✕",true,()=>toggle(n)))); }
-  const recent=recentCats(6).filter(n=>!set.has(n));
-  if(recent.length){ const d=line("최근에 쓴 폴더"); recent.forEach(n=>d.append(chip(pathLabel(n),false,()=>toggle(n)))); }
-  const top=line("대분류 (누르면 소분류가 나와요)");
-  const groups=childrenOf("");
-  groups.forEach(g=>{
-    const e=chip(g+(openGroup===g?" ▴":" ▾"),false,()=>{ openGroup = openGroup===g ? "" : g; redraw(); });
-    if(openGroup===g) e.classList.add("open");
-    top.append(e);
-  });
-  top.append(chip("＋ 새 대분류",false,()=>addCategory("",set,redraw)));
-  if(groups.includes(openGroup)){
-    const wrap=document.createElement("div"); wrap.className="subbox"; box.append(wrap);
-    const d=line("",wrap); d.previousSibling.textContent=`'${openGroup}' 안의 폴더`; d.previousSibling.style.marginTop="8px";
-    cats.filter(c=>c.name.startsWith(openGroup+"/"))
-      .sort((a,b)=>a.sort-b.sort||a.id-b.id)
-      .forEach(c=>d.append(chip(pathLabel(c.name.slice(openGroup.length+1)),set.has(c.name),()=>toggle(c.name))));
-    if(catRow(openGroup)) d.append(chip(`'${openGroup}'에 바로 넣기`,set.has(openGroup),()=>toggle(openGroup)));
-    const g=openGroup;
-    d.append(chip("＋ 새 소분류",false,()=>addCategory(g,set,redraw)));
+  const recent=recentCats(4);
+  if(recent.length){
+    const d=document.createElement("div"); d.className="prow";
+    d.innerHTML='<div class="phead sub">최근</div><div class="pchips"></div>';
+    recent.forEach(n=>d.lastChild.append(chip(pathLabel(n),set.has(n),()=>toggle(n))));
+    box.append(d);
   }
+  childrenOf("").forEach(g=>{
+    const d=document.createElement("div"); d.className="prow";
+    const head=document.createElement("div"); head.className="phead"+(set.has(g)?" on":""); head.textContent=g;
+    if(catRow(g)) head.onclick=()=>toggle(g);
+    const list=document.createElement("div"); list.className="pchips";
+    const subs=cats.filter(c=>c.name.startsWith(g+"/")).sort((a,b)=>a.sort-b.sort||a.id-b.id).map(c=>c.name);
+    const label=shortNames(g,subs);
+    subs.sort((a,b)=>(label.get(b)==="일반")-(label.get(a)==="일반"));
+    subs.forEach(n=>list.append(chip(label.get(n),set.has(n),()=>toggle(n))));
+    const plus=chip("＋",false,()=>addCategory(g,set,redraw)); plus.title=g+"에 소분류 추가"; list.append(plus);
+    d.append(head,list); box.append(d);
+  });
+  const more=document.createElement("div"); more.className="chips";
+  more.append(chip("＋ 새 대분류",false,()=>addCategory("",set,redraw)));
+  box.append(more);
 }
 
 function folderRows(r){
@@ -982,7 +993,7 @@ async function addCategory(parent, set=pick, redraw){
   await ensureRows(parentOf(full));
   const {error}=await sb.from("categories").insert({name:full,sort:nextSort()});
   if(error) return toast(error.message.includes("duplicate")?"이미 있는 이름이에요.":error.message);
-  set.add(full); openGroup=full.split("/")[0];
+  set.add(full);
   await loadAll(); if(redraw) redraw(); toast(`'${full}' 폴더를 만들었어요.`);
 }
 
