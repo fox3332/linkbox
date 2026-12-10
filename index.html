@@ -79,12 +79,13 @@ button.bad{color:var(--bad)}
 body.hasbar .wrap{padding-bottom:150px}
 body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
 
-/* 링크를 넣고 카테고리를 고르면 화면 맨 위에 뜨는 저장 바 (스크롤해도 따라옴) */
-#sbar{position:fixed;left:0;right:0;top:0;background:var(--card);border-bottom:2px solid var(--ac);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;z-index:16;display:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-#sbar .in{max-width:680px;margin:0 auto;display:flex;gap:10px;align-items:center}
-#sbar button{padding:12px 24px;font-size:16px;flex:0 0 auto}
-#sbar .l1,#sbar .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sbar .l2{color:var(--ac);font-weight:700}
+/* 링크를 넣고 카테고리를 고르면 화면 아래에 떠 있는 저장 버튼 (화면을 가리지 않아 여러 개 고를 수 있음) */
+#sbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:10px 16px calc(12px + env(safe-area-inset-bottom));z-index:16;display:none;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+#sbar .in{max-width:680px;margin:0 auto}
+#sbar button{width:100%;padding:15px;font-size:19px;margin-top:8px}
+#sbarInfo{color:var(--ac);font-weight:700;text-align:center}
+body.hassave .wrap{padding-bottom:150px}
+body.hassave #msg{bottom:calc(125px + env(safe-area-inset-bottom))}
 
 /* 폴더 꾹 누르기 */
 .folder{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -211,7 +212,7 @@ body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
   </div>
 </div></div>
 <div id="sbar"><div class="in">
-  <div class="grow"><div class="l1 sub" id="sbarLink"></div><div class="l2" id="sbarInfo"></div></div>
+  <div id="sbarInfo"></div>
   <button class="pri" id="sbarSave">저장하기</button>
 </div></div>
 <div id="upZone"></div>
@@ -235,7 +236,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v13`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v14`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -471,7 +472,7 @@ function shortNames(group, names){
 }
 function catPicker(box, set, redraw){
   box.innerHTML="";
-  const toggle=(n)=>{ const on=!set.has(n); on?set.add(n):set.delete(n); redraw(); if(on && set===pick) askSave(); };
+  const toggle=(n)=>{ set.has(n)?set.delete(n):set.add(n); redraw(); };
   const recent=recentCats(4);
   if(recent.length){
     const d=document.createElement("div"); d.className="prow";
@@ -760,22 +761,9 @@ function syncSave(){
   const urls=extractUrls($("inp").value), n=urls.length;
   const show = authed && route().t==="home" && n>0 && pick.size>0 && !fsel.size;
   $("sbar").style.display = show ? "block" : "none";
+  document.body.classList.toggle("hassave", show);
   if(!show) return;
-  $("sbarLink").textContent = shortUrl(urls[0]) + (n>1 ? ` 외 ${n-1}개` : "");
-  $("sbarInfo").textContent = "→ " + [...pick].map(pathLabel).join(", ");
-}
-/* 링크를 넣고 카테고리를 누르면 화면 가운데에 저장하기 창이 바로 뜬다 */
-function askSave(){
-  const urls=extractUrls($("inp").value);
-  if(!urls.length || route().t!=="home") return;
-  const box=$("modalBox"); box.onclick=null;
-  box.innerHTML=`<div class="sub" style="word-break:break-all">${esc(shortUrl(urls[0]))}${urls.length>1?` 외 ${urls.length-1}개`:""}</div>
-    <div style="font-weight:700;margin-top:4px">→ ${esc([...pick].map(pathLabel).join(", "))}</div>
-    <button class="pri" id="pSave" style="width:100%;padding:16px;font-size:19px;margin-top:14px">저장하기</button>
-    <button id="pMore" style="width:100%;padding:11px;margin-top:8px">카테고리 더 고르기</button>`;
-  box.querySelector("#pMore").onclick=()=>$("modal").classList.add("hide");
-  box.querySelector("#pSave").onclick=async()=>{ $("modal").classList.add("hide"); await $("sbarSave").onclick(); };
-  $("modal").classList.remove("hide");
+  $("sbarInfo").textContent = (n>1 ? `링크 ${n}개 → ` : "→ ") + [...pick].map(pathLabel).join(" + ");
 }
 $("sbarSave").onclick=async()=>{
   const b=$("sbarSave"); b.disabled=true;
