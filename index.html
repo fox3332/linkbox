@@ -30,6 +30,8 @@ button.bad{color:var(--bad)}
 .chip.on{background:var(--ac);border-color:var(--ac);color:#06121f;font-weight:600}
 .sub{color:var(--sub);font-size:13px}
 .hide{display:none!important}
+.chip.open{border-color:var(--ac);color:var(--ac);font-weight:600}
+.subbox{border:1px solid var(--ac);border-radius:12px;padding:0 10px;margin-bottom:10px}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:648px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:none;z-index:30}
 
 /* 폴더 격자 */
@@ -127,15 +129,16 @@ body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
         <span class="sub" id="found"></span>
       </div>
       <div class="sub" style="margin-top:10px">카테고리 (여러 개 선택 가능)</div>
-      <div class="chips" id="pickCats"></div>
+      <div id="pickCats" style="margin-top:6px"></div>
       <input id="memo" type="text" placeholder="메모 (선택)">
       <div class="row" style="margin-top:10px"><button class="pri" id="btnSave">저장</button></div>
     </div>
 
     <div class="card">
       <div class="row" style="margin-bottom:10px">
-        <input id="q" type="text" class="grow" placeholder="전체 검색 (링크·메모)">
+        <input id="q" type="text" class="grow" placeholder="전체 검색 (폴더 이름·메모·링크)">
       </div>
+      <div id="qres" class="hide"></div>
       <div class="grid" id="folders"></div>
       <div class="sub" style="margin-top:10px">💡 폴더를 꾹 누르면 메뉴가 열려요. 꾹 누른 채 끌면 다른 폴더 안으로 넣거나 순서를 바꿀 수 있어요.</div>
     </div>
@@ -218,7 +221,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v7`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v8`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -382,16 +385,13 @@ function plainCard(icon,name,list,onclick){
 
 function renderHome(){
   $("title").textContent = "🔗 링크 보관함";
-  const pc=$("pickCats"); pc.innerHTML="";
-  cats.forEach(c=>pc.append(chip(c.name,pick.has(c.name),()=>{pick.has(c.name)?pick.delete(c.name):pick.add(c.name);renderHome();})));
-  pc.append(chip("＋ 새 카테고리",false,()=>addCategory("")));
+  catPicker($("pickCats"), pick, renderHome, addCategory);
 
   const g=$("folders"); g.innerHTML="";
   const q=$("q").value.trim().toLowerCase();
-  if(q){
-    const rows=links.filter(l=>(l.url+" "+l.memo+" "+l.title).toLowerCase().includes(q));
-    g.innerHTML = `<div class="sub" style="grid-column:1/-1">'${esc(q)}' 검색 결과 ${rows.length}개 — 아래 폴더를 눌러 열면 그 안에서 볼 수 있어요.</div>`;
-  }
+  g.classList.toggle("hide", !!q);
+  $("qres").classList.toggle("hide", !q);
+  if(q) renderSearch(q);
   g.append(plainCard("🗂️","전체",links,()=>go("all")));
   folderGrid(g,"");
   const none=links.filter(l=>!l.categories.length);
@@ -399,6 +399,75 @@ function renderHome(){
   const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 새 폴더"; add.onclick=()=>addCategory(""); g.append(add);
   syncFBar();
   $("diag").textContent = DIAG;
+}
+
+const pathLabel = (p)=>p.split("/").join(" › ");
+const matches = (l,q)=>(l.url+" "+l.memo+" "+l.title+" "+l.categories.join(" ")).toLowerCase().includes(q);
+
+/* ---------- 홈 전체 검색: 맞는 폴더와 링크를 바로 보여 준다 ---------- */
+function renderSearch(q){
+  const box=$("qres"); box.innerHTML="";
+  const folders=cats.filter(c=>c.name.toLowerCase().includes(q));
+  if(folders.length){
+    const d=document.createElement("div"); d.className="chips";
+    folders.forEach(c=>d.append(chip("📁 "+pathLabel(c.name),false,()=>go("f="+c.name))));
+    box.append(d);
+  }
+  const rows=links.filter(l=>matches(l,q));
+  const info=document.createElement("div"); info.className="sub";
+  info.textContent = rows.length ? `링크 ${rows.length}개`+(rows.length>50?" (최근 50개만 보여요)":"") : "맞는 링크가 없어요.";
+  box.append(info);
+  rows.slice(0,50).forEach(l=>{
+    const P=PLAT[l.platform]||PLAT.etc, yt=l.platform==="youtube"?youtubeId(l.url):null;
+    const img = l.thumb_url || (yt ? `https://img.youtube.com/vi/${yt}/default.jpg` : "");
+    const d=document.createElement("div"); d.className="item";
+    d.innerHTML=`<a class="thumb p-${esc(l.platform)}" href="${esc(l.url)}" target="_blank" rel="noopener">${img?`<img src="${esc(img)}" alt="" loading="lazy">`:P.icon}</a>
+      <div class="body"><a class="u" style="margin-top:0" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title||shortUrl(l.url))}</a>
+      ${l.memo?`<div class="sub">${esc(l.memo)}</div>`:""}
+      <div class="sub">${P.name} · ${esc(l.categories.map(pathLabel).join(", ")||"미분류")} · ${new Date(l.created_at).toLocaleDateString("ko-KR")}</div></div>`;
+    box.append(d);
+  });
+}
+
+/* ---------- 폴더 고르기: 고른 것 · 최근 쓴 것 · 대표 항목(누르면 소분류가 펼쳐짐) ---------- */
+let openGroup="";
+function recentCats(n){
+  const have=new Set(cats.map(c=>c.name)), out=[];
+  for(const l of links){
+    for(const c of l.categories) if(have.has(c) && !out.includes(c)) out.push(c);
+    if(out.length>=n) break;
+  }
+  return out.slice(0,n);
+}
+function catPicker(box, set, redraw, onNew){
+  box.innerHTML="";
+  const toggle=(n)=>{ set.has(n)?set.delete(n):set.add(n); redraw(); };
+  const line=(label,parent=box)=>{
+    const h=document.createElement("div"); h.className="sub"; h.textContent=label; parent.append(h);
+    const d=document.createElement("div"); d.className="chips"; d.style.marginTop="5px"; parent.append(d); return d;
+  };
+  if(set.size){ const d=line("고른 폴더 (누르면 빠져요)"); [...set].forEach(n=>d.append(chip(pathLabel(n)+" ✕",true,()=>toggle(n)))); }
+  const recent=recentCats(6).filter(n=>!set.has(n));
+  if(recent.length){ const d=line("최근에 쓴 폴더"); recent.forEach(n=>d.append(chip(pathLabel(n),false,()=>toggle(n)))); }
+  const top=line("대표 항목");
+  const groups=childrenOf("");
+  groups.forEach(g=>{
+    if(childrenOf(g).length){
+      const e=chip(g+(openGroup===g?" ▴":" ▾"),false,()=>{ openGroup = openGroup===g ? "" : g; redraw(); });
+      if(openGroup===g) e.classList.add("open");
+      top.append(e);
+    } else top.append(chip(g,set.has(g),()=>toggle(g)));
+  });
+  if(onNew) top.append(chip("＋ 새 대표 항목",false,()=>onNew("")));
+  if(groups.includes(openGroup) && childrenOf(openGroup).length){
+    const wrap=document.createElement("div"); wrap.className="subbox"; box.append(wrap);
+    const d=line("",wrap); d.previousSibling.textContent=`'${openGroup}' 안의 폴더`; d.previousSibling.style.marginTop="8px";
+    cats.filter(c=>c.name.startsWith(openGroup+"/"))
+      .sort((a,b)=>a.sort-b.sort||a.id-b.id)
+      .forEach(c=>d.append(chip(pathLabel(c.name.slice(openGroup.length+1)),set.has(c.name),()=>toggle(c.name))));
+    if(catRow(openGroup)) d.append(chip(`'${openGroup}'에 바로 넣기`,set.has(openGroup),()=>toggle(openGroup)));
+    if(onNew) d.append(chip("＋ 소분류",false,()=>onNew(openGroup)));
+  }
 }
 
 function folderRows(r){
@@ -436,7 +505,7 @@ function renderFolder(r){
   const q=$("fq").value.trim().toLowerCase();
   const rows=base.filter(l=>
     (fPlat==="all"||l.platform===fPlat) && (fStatus==="all"||l.status===fStatus) &&
-    (!q || (l.url+" "+l.memo+" "+l.title).toLowerCase().includes(q)));
+    (!q || matches(l,q)));
   curRows = rows;
   for(const id of [...sel]) if(!links.some(l=>l.id===id)) sel.delete(id);
   const list=$("list");
@@ -615,10 +684,10 @@ $("bMove").onclick = ()=>{
   const pickSet=new Set(); const box=$("modalBox");
   const draw=()=>{
     box.onclick=null;
-    box.innerHTML=`<b>${sel.size}개를 폴더로 이동</b><div class="sub" style="margin-top:4px">'추가'는 지금 폴더를 유지한 채 더하고, '교체'는 선택한 폴더로 바꿔요.</div><div class="chips" id="mc"></div>
+    box.innerHTML=`<b>${sel.size}개를 폴더로 이동</b><div class="sub" style="margin-top:4px">'추가'는 지금 폴더를 유지한 채 더하고, '교체'는 선택한 폴더로 바꿔요.</div><div id="mc" style="margin:10px 0"></div>
       <div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button><button id="mAdd">추가</button><button class="pri" id="mSet">교체</button></div>`;
     const mc=box.querySelector("#mc");
-    cats.forEach(c=>mc.append(chip(c.name,pickSet.has(c.name),()=>{pickSet.has(c.name)?pickSet.delete(c.name):pickSet.add(c.name);draw();})));
+    catPicker(mc, pickSet, draw);
     box.querySelector("#mCancel").onclick=()=>$("modal").classList.add("hide");
     const apply=async(mode)=>{
       if(!pickSet.size) return toast("폴더를 하나 이상 고르세요.");
@@ -642,10 +711,10 @@ function openCatModal(l){
   const sel=new Set(l.categories);
   const box=$("modalBox");
   const draw=()=>{
-    box.innerHTML=`<b>폴더 이동 / 분류</b><div class="sub" style="margin-top:4px">여러 폴더에 동시에 넣을 수 있어요.</div><div class="chips" id="mc"></div>
+    box.innerHTML=`<b>폴더 이동 / 분류</b><div class="sub" style="margin-top:4px">여러 폴더에 동시에 넣을 수 있어요.</div><div id="mc" style="margin:10px 0"></div>
       <div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button><button class="pri" id="mOk">저장</button></div>`;
     const mc=box.querySelector("#mc");
-    cats.forEach(c=>mc.append(chip(c.name,sel.has(c.name),()=>{sel.has(c.name)?sel.delete(c.name):sel.add(c.name);draw();})));
+    catPicker(mc, sel, draw);
     box.querySelector("#mCancel").onclick=()=>$("modal").classList.add("hide");
     box.querySelector("#mOk").onclick=async()=>{ $("modal").classList.add("hide"); await patch(l,{categories:[...sel]}); };
   };
