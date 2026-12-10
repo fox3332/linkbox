@@ -221,7 +221,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v8`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v9`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -385,7 +385,7 @@ function plainCard(icon,name,list,onclick){
 
 function renderHome(){
   $("title").textContent = "🔗 링크 보관함";
-  catPicker($("pickCats"), pick, renderHome, addCategory);
+  catPicker($("pickCats"), pick, renderHome);
 
   const g=$("folders"); g.innerHTML="";
   const q=$("q").value.trim().toLowerCase();
@@ -396,7 +396,7 @@ function renderHome(){
   folderGrid(g,"");
   const none=links.filter(l=>!l.categories.length);
   if(none.length) g.append(plainCard("📄","미분류",none,()=>go("none")));
-  const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 새 폴더"; add.onclick=()=>addCategory(""); g.append(add);
+  const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 새 대분류"; add.onclick=()=>addCategory(""); g.append(add);
   syncFBar();
   $("diag").textContent = DIAG;
 }
@@ -429,7 +429,7 @@ function renderSearch(q){
   });
 }
 
-/* ---------- 폴더 고르기: 고른 것 · 최근 쓴 것 · 대표 항목(누르면 소분류가 펼쳐짐) ---------- */
+/* ---------- 폴더 고르기: 고른 것 · 최근 쓴 것 · 대분류(누르면 소분류가 펼쳐짐) ---------- */
 let openGroup="";
 function recentCats(n){
   const have=new Set(cats.map(c=>c.name)), out=[];
@@ -439,7 +439,7 @@ function recentCats(n){
   }
   return out.slice(0,n);
 }
-function catPicker(box, set, redraw, onNew){
+function catPicker(box, set, redraw){
   box.innerHTML="";
   const toggle=(n)=>{ set.has(n)?set.delete(n):set.add(n); redraw(); };
   const line=(label,parent=box)=>{
@@ -449,24 +449,23 @@ function catPicker(box, set, redraw, onNew){
   if(set.size){ const d=line("고른 폴더 (누르면 빠져요)"); [...set].forEach(n=>d.append(chip(pathLabel(n)+" ✕",true,()=>toggle(n)))); }
   const recent=recentCats(6).filter(n=>!set.has(n));
   if(recent.length){ const d=line("최근에 쓴 폴더"); recent.forEach(n=>d.append(chip(pathLabel(n),false,()=>toggle(n)))); }
-  const top=line("대표 항목");
+  const top=line("대분류 (누르면 소분류가 나와요)");
   const groups=childrenOf("");
   groups.forEach(g=>{
-    if(childrenOf(g).length){
-      const e=chip(g+(openGroup===g?" ▴":" ▾"),false,()=>{ openGroup = openGroup===g ? "" : g; redraw(); });
-      if(openGroup===g) e.classList.add("open");
-      top.append(e);
-    } else top.append(chip(g,set.has(g),()=>toggle(g)));
+    const e=chip(g+(openGroup===g?" ▴":" ▾"),false,()=>{ openGroup = openGroup===g ? "" : g; redraw(); });
+    if(openGroup===g) e.classList.add("open");
+    top.append(e);
   });
-  if(onNew) top.append(chip("＋ 새 대표 항목",false,()=>onNew("")));
-  if(groups.includes(openGroup) && childrenOf(openGroup).length){
+  top.append(chip("＋ 새 대분류",false,()=>addCategory("",set,redraw)));
+  if(groups.includes(openGroup)){
     const wrap=document.createElement("div"); wrap.className="subbox"; box.append(wrap);
     const d=line("",wrap); d.previousSibling.textContent=`'${openGroup}' 안의 폴더`; d.previousSibling.style.marginTop="8px";
     cats.filter(c=>c.name.startsWith(openGroup+"/"))
       .sort((a,b)=>a.sort-b.sort||a.id-b.id)
       .forEach(c=>d.append(chip(pathLabel(c.name.slice(openGroup.length+1)),set.has(c.name),()=>toggle(c.name))));
     if(catRow(openGroup)) d.append(chip(`'${openGroup}'에 바로 넣기`,set.has(openGroup),()=>toggle(openGroup)));
-    if(onNew) d.append(chip("＋ 소분류",false,()=>onNew(openGroup)));
+    const g=openGroup;
+    d.append(chip("＋ 새 소분류",false,()=>addCategory(g,set,redraw)));
   }
 }
 
@@ -489,7 +488,7 @@ function renderFolder(r){
   if(r.t==="cat"){
     const sg=$("subfolders"); sg.innerHTML="";
     folderGrid(sg, r.name);
-    const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 하위 폴더"; add.onclick=()=>addCategory(r.name); sg.append(add);
+    const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 새 소분류"; add.onclick=()=>addCategory(r.name); sg.append(add);
   }
 
   const pf=$("platFilter"); pf.innerHTML="";
@@ -774,12 +773,13 @@ $("btnDelFolder").onclick=async()=>{
 };
 
 /* ---------- 폴더 편집 (이름 · 삭제 · 이동 · 순서 · 선택) ---------- */
+const nextSort = ()=>Math.max(0,...cats.map(c=>c.sort))+10;
 async function ensureRows(path){
   let cur="";
   for(const part of path.split("/").filter(Boolean)){
     cur = cur ? cur+"/"+part : part;
     if(!cats.some(c=>c.name===cur)){
-      const {data,error}=await sb.from("categories").insert({name:cur,sort:cats.length+1}).select();
+      const {data,error}=await sb.from("categories").insert({name:cur,sort:nextSort()}).select();
       if(!error && data && data[0]) cats.push(data[0]);
     }
   }
@@ -972,17 +972,18 @@ function attachPress(el, path, onTap){
 }
 
 /* ---------- 카테고리 추가 (parent 가 있으면 그 폴더의 하위 폴더) ---------- */
-async function addCategory(parent){
+async function addCategory(parent, set=pick, redraw){
   parent = typeof parent==="string" ? parent : "";
-  const raw=(prompt(parent ? `'${parent}' 안에 만들 하위 폴더 이름` : "새 카테고리(폴더) 이름\n(하위 폴더는 영화/미드 처럼 / 로 구분해도 돼요)")||"")
+  const raw=(prompt(parent ? `'${parent}' 안에 만들 소분류 이름` : "새 대분류 이름\n(대분류/소분류 처럼 / 로 한 번에 만들어도 돼요)")||"")
     .trim().replace(/\s*\/\s*/g,"/").replace(/^\/+|\/+$/g,"");
   if(!raw) return;
   const full=(parent ? parent+"/" : "")+raw;
   if(cats.some(c=>c.name===full)) return toast("이미 있는 이름이에요.");
   await ensureRows(parentOf(full));
-  const {error}=await sb.from("categories").insert({name:full,sort:cats.length+1});
+  const {error}=await sb.from("categories").insert({name:full,sort:nextSort()});
   if(error) return toast(error.message.includes("duplicate")?"이미 있는 이름이에요.":error.message);
-  pick.add(full); await loadAll(); toast(`'${full}' 폴더를 만들었어요.`);
+  set.add(full); openGroup=full.split("/")[0];
+  await loadAll(); if(redraw) redraw(); toast(`'${full}' 폴더를 만들었어요.`);
 }
 
 /* ---------- 엑셀(CSV) 내보내기 ---------- */
