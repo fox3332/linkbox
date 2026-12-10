@@ -58,7 +58,7 @@ button.bad{color:var(--bad)}
 .item a.u{color:var(--ac);text-decoration:none;word-break:break-all;display:block;margin:4px 0}
 .tag{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
 .badge{font-size:11px;padding:2px 8px;border-radius:6px;color:#fff;font-weight:600;white-space:nowrap}
-.st-new{color:var(--warn)}.st-working{color:var(--ac)}.st-done{color:var(--ok)}
+.st-new{color:var(--warn)}.st-working{color:var(--ac)}.st-done{color:var(--ok)}.st-deleted{color:var(--bad);border-color:var(--bad)}
 .item .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .item .acts button{padding:4px 9px;font-size:13px}
 .embed.tt{width:192px;height:340px;max-width:100%;display:block;margin:0 auto 8px}
@@ -235,7 +235,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v12`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v13`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -251,7 +251,7 @@ const PLAT = {
   etc:{name:"기타", icon:"🔗"}
 };
 const BADGE_BG = {youtube:"#c4302b", tiktok:"#111", xhs:"#ff2442", etc:"#667"};
-const STATUS = {new:"대기", working:"작업 중", done:"완료"};
+const STATUS = {new:"대기", working:"작업 중", done:"완료", deleted:"삭제됨"};
 
 function toast(t){const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display="none",3000);}
 const esc = (s)=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -281,12 +281,13 @@ function extractUrls(text){
 }
 function shortUrl(u){ try{const x=new URL(u);return x.hostname.replace(/^www\./,"")+x.pathname.replace(/\/$/,"")+(x.search?"…":"");}catch{return u;} }
 
-/* ---------- 라우팅: #f=이름 | #all | #none | (홈) ---------- */
+/* ---------- 라우팅: #f=이름 | #all | #none | #deleted | (홈) ---------- */
 function route(){
   const h = decodeURIComponent(location.hash.slice(1));
   if(h.startsWith("f=")) return {t:"cat", name:h.slice(2)};
   if(h==="all") return {t:"all"};
   if(h==="none") return {t:"none"};
+  if(h==="deleted") return {t:"deleted"};
   return {t:"home"};
 }
 function go(h){ sel.clear(); fsel.clear(); if(!h){ history.pushState(null,"",location.pathname); render(); } else { location.hash = encodeURIComponent(h); } }
@@ -319,6 +320,7 @@ async function enter(){
     $("found").textContent = "받은 값: " + decodeURIComponent(location.search).slice(0,160);
   }
   await loadAll();
+  autoCheck();
 }
 $("btnLogin").onclick = async ()=>{
   const {error} = await sb.auth.signInWithPassword({email:$("em").value.trim().toLowerCase(),password:$("pw").value.trim()});
@@ -411,6 +413,7 @@ function renderHome(){
   folderGrid(g,"");
   const none=links.filter(l=>!l.categories.length);
   if(none.length) g.append(plainCard("📄","미분류",none,()=>go("none")));
+  g.append(plainCard("🚫","삭제됨",links.filter(l=>l.status==="deleted"),()=>go("deleted")));
   const add=document.createElement("div"); add.className="folder dashed"; add.textContent="＋ 새 대분류"; add.onclick=()=>addCategory(""); g.append(add);
   syncFBar();
   syncSave();
@@ -496,13 +499,14 @@ function catPicker(box, set, redraw){
 function folderRows(r){
   if(r.t==="cat") return linksIn(r.name);
   if(r.t==="none") return links.filter(l=>!l.categories.length);
+  if(r.t==="deleted") return links.filter(l=>l.status==="deleted");
   return links;
 }
-function folderLabel(r){ return r.t==="cat" ? r.name.split("/").join(" › ") : r.t==="none" ? "미분류" : "전체"; }
+function folderLabel(r){ return r.t==="cat" ? r.name.split("/").join(" › ") : r.t==="none" ? "미분류" : r.t==="deleted" ? "삭제됨" : "전체"; }
 
 function renderFolder(r){
   const base = folderRows(r);
-  $("title").textContent = (r.t==="all"?"🗂️ ":r.t==="none"?"📄 ":"📁 ")+folderLabel(r)+` (${base.length})`;
+  $("title").textContent = (r.t==="all"?"🗂️ ":r.t==="none"?"📄 ":r.t==="deleted"?"🚫 ":"📁 ")+folderLabel(r)+` (${base.length})`;
   $("btnDelFolder").classList.toggle("hide", r.t!=="cat");
   $("btnRenFolder").classList.toggle("hide", r.t!=="cat");
   $("addUrl").placeholder = r.t==="cat" ? `'${r.name}' 폴더에 링크 추가 (붙여넣기)` : "링크 추가 (붙여넣기)";
@@ -522,7 +526,7 @@ function renderFolder(r){
     if(n) pf.append(chip(`${PLAT[k].icon} ${PLAT[k].name} ${n}`,fPlat===k,()=>{fPlat=k;render();}));
   });
   const sf=$("statusFilter"); sf.innerHTML="";
-  [["all","전체"],["new","대기"],["working","작업 중"],["done","완료"]].forEach(([k,t])=>
+  [["all","전체"],["new","대기"],["working","작업 중"],["done","완료"],["deleted","삭제됨"]].forEach(([k,t])=>
     sf.append(chip(t,fStatus===k,()=>{fStatus=k;render();})));
 
   const q=$("fq").value.trim().toLowerCase();
@@ -552,13 +556,16 @@ const isShort = (l)=>/\/shorts\//.test(l.url);
 function itemHtml(l){
   const yt = l.platform==="youtube" ? youtubeId(l.url) : null;
   const P = PLAT[l.platform]||PLAT.etc;
-  const media = l.preview_url
+  const dead = l.status==="deleted";
+  const media = dead && !l.preview_url
+    ? `<div class="embedbox" data-off="1"></div>`
+    : l.preview_url
     ? `<div class="embedbox" data-on="1"><video class="vid" controls playsinline preload="none"${l.thumb_url?` poster="${esc(l.thumb_url)}"`:""} src="${esc(l.preview_url)}"></video></div>`
     : yt
     ? `<div class="embedbox"><a class="thumb wide p-youtube${isShort(l)?" short":""}" href="${esc(l.url)}" target="_blank" rel="noopener"><img src="https://img.youtube.com/vi/${esc(yt)}/${isShort(l)?"hqdefault":"mqdefault"}.jpg" alt="" loading="lazy"><span class="play">▶ 재생</span></a></div>`
     : `<div class="embedbox"></div>`;
   const mini = (yt || l.preview_url) ? "" : `<a class="thumb p-${l.platform}" href="${esc(l.url)}" target="_blank" rel="noopener" style="flex:0 0 44px;height:44px;font-size:22px">${P.icon}</a>`;
-  const canPlay = !l.preview_url && (!!yt || l.platform==="tiktok");
+  const canPlay = !dead && !l.preview_url && (!!yt || l.platform==="tiktok");
   return `
   <div class="item${sel.has(l.id)?" sel":""}" data-id="${l.id}">
     <input type="checkbox" class="ck" ${sel.has(l.id)?"checked":""} aria-label="선택">
@@ -575,7 +582,7 @@ function itemHtml(l){
       <div class="sub">${new Date(l.created_at).toLocaleDateString("ko-KR")}</div>
       <div class="acts">
         ${canPlay?`<button data-a="play">▶ 재생</button>`:""}
-        <button data-a="st">상태</button><button data-a="cat">폴더 이동</button><button data-a="memo">메모</button><button data-a="del" class="bad">삭제</button>
+        <button data-a="st">상태</button><button data-a="dead">${dead?"↩ 되살리기":"🚫 삭제됨"}</button><button data-a="cat">폴더 이동</button><button data-a="memo">메모</button><button data-a="del" class="bad">삭제</button>
       </div>
     </div>
   </div>`;
@@ -642,6 +649,8 @@ $("list").onclick = async (e)=>{
   } else if(a==="st"){
     const nx={new:"working",working:"done",done:"new"}[l.status]||"new";
     await patch(l,{status:nx});
+  } else if(a==="dead"){
+    await patch(l,{status: l.status==="deleted" ? "new" : "deleted"});
   } else if(a==="del"){
     if(!confirm("이 링크를 삭제할까요?\n(다른 폴더에 있어도 함께 사라져요)")) return;
     const {error}=await sb.from("links").delete().eq("id",id);
@@ -691,7 +700,7 @@ $("bDel").onclick = async ()=>{
 };
 $("bStatus").onclick = ()=>{
   const box=$("modalBox");
-  box.innerHTML=`<b>${sel.size}개의 상태를 바꿔요</b><div class="row" style="margin:12px 0"><button data-s="new">대기</button><button data-s="working">작업 중</button><button data-s="done">완료</button></div><div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button></div>`;
+  box.innerHTML=`<b>${sel.size}개의 상태를 바꿔요</b><div class="row" style="margin:12px 0"><button data-s="new">대기</button><button data-s="working">작업 중</button><button data-s="done">완료</button><button data-s="deleted">삭제됨</button></div><div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button></div>`;
   box.onclick=async(e)=>{
     const b=e.target.closest("button[data-s]"); if(!b) return;
     $("modal").classList.add("hide");
@@ -799,13 +808,62 @@ async function saveUrls(urls, categories, memo){
   }
   const dup=urls.length-added;
   toast(`${added}개 저장`+(dup?`, 이미 있던 ${dup}개`+(merged?` (폴더만 추가 ${merged})`:" 건너뜀"):""));
-  await loadAll(); return true;
+  await loadAll();
+  autoCheck(links.filter(l=>urls.includes(l.url) && !l.title));
+  return true;
 }
 $("btnSave").onclick=async()=>{
   const urls=extractUrls($("inp").value);
   if(!urls.length) return toast("링크를 찾지 못했어요.");
   if(await saveUrls(urls,[...pick],$("memo").value.trim())){ $("inp").value=""; $("memo").value=""; updateFound(); }
 };
+
+/* ---------- 제목 자동 저장 + 삭제된 영상 모으기 ----------
+   유튜브: 제목을 받아 오고, 삭제(404)·비공개(403)면 '삭제됨'으로 표시한다.
+   틱톡: 제목만 받아 온다. 삭제 여부는 정확히 알 수 없어 버튼으로 직접 표시한다. */
+async function lookup(l){
+  let api="";
+  if(l.platform==="youtube" && youtubeId(l.url)) api="https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(l.url);
+  else if(l.platform==="tiktok") api="https://www.tiktok.com/oembed?url="+encodeURIComponent(l.url);
+  else return null;
+  try{
+    const r=await fetch(api);
+    if(r.ok){ const j=await r.json(); return {title:String(j.title||(j.author_name?"@"+j.author_name:"")).trim().slice(0,200)}; }
+    if(l.platform==="youtube" && (r.status===404||r.status===403)) return {gone:true};
+  }catch{}
+  return null;
+}
+async function autoCheck(only){
+  let daily=false;
+  if(!only){
+    const today=new Date().toDateString();
+    try{ daily = localStorage.getItem("lastCheck")!==today; if(daily) localStorage.setItem("lastCheck",today); }catch{}
+    const yt=links.filter(l=>l.platform==="youtube" && l.status!=="deleted" && (daily || !l.title));
+    const tt=links.filter(l=>l.platform==="tiktok" && l.status!=="deleted" && !l.title).slice(0,5);
+    only=[...yt,...tt];
+  }
+  const gone=[]; let alive=0, changed=0;
+  for(const l of only){
+    const x=await lookup(l);
+    if(!x) continue;
+    if(x.gone){ gone.push(l); continue; }
+    alive++;
+    if(x.title && !l.title){
+      const {error}=await sb.from("links").update({title:x.title}).eq("id",l.id);
+      if(!error){ l.title=x.title; changed++; }
+    }
+  }
+  // 한 건도 정상 응답이 없으면 인터넷·유튜브 쪽 문제일 수 있어 표시하지 않는다(하루 확인일 때)
+  let marked=0;
+  if(alive || !daily){
+    for(const l of gone){
+      const {error}=await sb.from("links").update({status:"deleted",updated_at:new Date().toISOString()}).eq("id",l.id);
+      if(!error){ l.status="deleted"; marked++; }
+    }
+  }
+  if((changed||marked) && route().t==="home") render();
+  if(marked) toast(`삭제·비공개 영상 ${marked}개를 '삭제됨'에 모았어요.`);
+}
 
 /* ---------- 폴더 화면에서 추가 ---------- */
 $("btnAdd").onclick=async()=>{
@@ -905,7 +963,7 @@ async function deleteCats(list, backTo){
 function toggleF(id){ fsel.has(id)?fsel.delete(id):fsel.add(id); render(); }
 function gridParent(){ const r=route(); return r.t==="cat" ? r.name : ""; }
 function syncFBar(){
-  const n=fsel.size, show = n>0 && route().t!=="all" && route().t!=="none";
+  const n=fsel.size, show = n>0 && (route().t==="home" || route().t==="cat");
   $("fbar").style.display = show ? "block" : "none";
   $("fbarInfo").textContent = `폴더 ${n}개 선택됨 · 폴더를 눌러 선택을 바꿔요`;
   document.body.classList.toggle("hasbar", show || sel.size>0);
