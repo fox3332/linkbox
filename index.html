@@ -79,13 +79,17 @@ button.bad{color:var(--bad)}
 body.hasbar .wrap{padding-bottom:150px}
 body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
 
-/* 링크를 넣고 카테고리를 고르면 화면 아래에 떠 있는 저장 버튼 (화면을 가리지 않아 여러 개 고를 수 있음) */
-#sbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:10px 16px calc(12px + env(safe-area-inset-bottom));z-index:16;display:none;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+/* 홈 화면 아래에 늘 떠 있는 입력 바: 붙여넣기 · 저장 (한 손으로 쓰기 편하게, 낮게) */
+#sbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:8px 12px calc(10px + env(safe-area-inset-bottom));z-index:16;display:none;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 #sbar .in{max-width:680px;margin:0 auto}
-#sbar button{width:100%;padding:15px;font-size:19px;margin-top:8px}
-#sbarInfo{color:var(--ac);font-weight:700;text-align:center}
-body.hassave .wrap{padding-bottom:150px}
-body.hassave #msg{bottom:calc(125px + env(safe-area-inset-bottom))}
+#sbar .bar{display:flex;gap:6px}
+#sbar input{flex:1;min-width:0;height:44px;padding:0 10px}
+#sbar button{flex:0 0 auto;height:44px;padding:0 12px;white-space:nowrap}
+#sbar button:disabled{opacity:.4}
+#sbarInfo{color:var(--ac);font-weight:700;font-size:13px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sbarInfo:empty{display:none}
+body.hassave .wrap{padding-bottom:130px}
+body.hassave #msg{bottom:calc(100px + env(safe-area-inset-bottom))}
 
 /* 폴더 꾹 누르기 */
 .folder{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -134,15 +138,15 @@ body.hassave #msg{bottom:calc(125px + env(safe-area-inset-bottom))}
   <!-- 홈: 저장 + 폴더 -->
   <div id="home" class="hide">
     <div class="card">
-      <textarea id="inp" placeholder="링크(또는 공유 문구 통째로)를 붙여넣으세요. 여러 개도 돼요."></textarea>
-      <div class="row" style="margin-top:8px">
+      <textarea id="inp" class="hide" placeholder="링크(또는 공유 문구 통째로)를 붙여넣으세요. 여러 개도 돼요."></textarea>
+      <div class="row hide">
         <button id="btnPaste">📋 붙여넣기</button>
         <span class="sub" id="found"></span>
       </div>
-      <div class="sub" style="margin-top:10px">카테고리 (여러 개 선택 가능 · 왼쪽 큰 이름도 눌러져요)</div>
+      <div class="sub">카테고리 (여러 개 선택 가능 · 왼쪽 큰 이름도 눌러져요)</div>
       <div id="pickCats" style="margin-top:6px"></div>
       <input id="memo" type="text" placeholder="메모 (선택)">
-      <div class="row" style="margin-top:10px"><button class="pri" id="btnSave">저장</button></div>
+      <div class="hide"><button class="pri" id="btnSave">저장</button></div>
     </div>
 
     <div class="card">
@@ -213,7 +217,11 @@ body.hassave #msg{bottom:calc(125px + env(safe-area-inset-bottom))}
 </div></div>
 <div id="sbar"><div class="in">
   <div id="sbarInfo"></div>
-  <button class="pri" id="sbarSave">저장하기</button>
+  <div class="bar">
+    <input id="sbarUrl" type="text" placeholder="링크 붙여넣기" autocomplete="off">
+    <button id="sbarPaste">📋 붙여넣기</button>
+    <button class="pri" id="sbarSave">저장</button>
+  </div>
 </div></div>
 <div id="upZone"></div>
 <div id="msg"></div>
@@ -236,7 +244,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v15`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v16`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -816,23 +824,29 @@ $("modal").onclick=(e)=>{ if(e.target.id==="modal") $("modal").classList.add("hi
 /* ---------- 저장 (홈) ---------- */
 function updateFound(){const n=extractUrls($("inp").value).length;$("found").textContent=n?`링크 ${n}개 인식`:"";syncSave();if(authed) updateSuggest();}
 function syncSave(){
-  const urls=extractUrls($("inp").value), n=urls.length;
-  const show = authed && route().t==="home" && n>0 && (pick.size>0 || urls.every(isChannel)) && !fsel.size;
+  const show = authed && route().t==="home" && !fsel.size;
   $("sbar").style.display = show ? "block" : "none";
   document.body.classList.toggle("hassave", show);
   if(!show) return;
-  $("sbarInfo").textContent = (n>1 ? `링크 ${n}개 → ` : "→ ") + [...new Set([...pick, ...(urls.some(isChannel)?[BENCH]:[])])].map(pathLabel).join(" + ");
+  const urls=extractUrls($("inp").value), n=urls.length, box=$("sbarUrl");
+  if(document.activeElement!==box) box.value=$("inp").value.replace(/\s+/g," ").trim();
+  $("sbarSave").disabled = !n;
+  const names=[...new Set([...pick, ...(urls.some(isChannel)?[BENCH]:[])])].map(pathLabel).join(" + ");
+  $("sbarInfo").textContent = (n>1 ? `링크 ${n}개 ` : "") + (names ? "→ "+names : n ? "→ 미분류 (카테고리를 눌러 주세요)" : "");
 }
+$("sbarUrl").oninput=()=>{ $("inp").value=$("sbarUrl").value; updateFound(); };
+$("sbarPaste").onclick=async()=>{ $("sbarUrl").blur(); await $("btnPaste").onclick(); };
 $("sbarSave").onclick=async()=>{
   const b=$("sbarSave"); b.disabled=true;
-  try{ await $("btnSave").onclick(); } finally{ b.disabled=false; }
+  $("sbarUrl").blur();
+  try{ await $("btnSave").onclick(); } finally{ b.disabled=false; syncSave(); }
 };
 $("inp").oninput=updateFound;
 $("q").oninput=renderHome;
 $("fq").oninput=render;
 $("btnPaste").onclick=async()=>{
   try{ $("inp").value=await navigator.clipboard.readText(); updateFound(); }
-  catch{ toast("붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣어 주세요."); }
+  catch{ toast("붙여넣기 권한이 없어요. 아래 칸을 길게 눌러 붙여넣어 주세요."); }
 };
 async function saveUrls(urls, categories, memo){
   if(urls.some(isChannel)) await ensureRows(BENCH);
