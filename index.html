@@ -73,8 +73,11 @@ body.athome .wrap{padding-top:4px}
 .tag{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
 .badge{font-size:11px;padding:2px 8px;border-radius:6px;color:#fff;font-weight:600;white-space:nowrap}
 .st-new{color:var(--warn)}.st-working{color:var(--ac)}.st-done{color:var(--ok)}.st-deleted{color:var(--bad);border-color:var(--bad)}
-.item .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.item .acts button{padding:4px 9px;font-size:13px}
+.item .acts{display:flex;gap:6px;margin-top:8px}
+.item .acts .big{flex:0 0 40%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:#06121f;text-decoration:none;padding:0}
+.item .acts .two{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.item .acts .two button{padding:10px 2px;font-size:14px;white-space:nowrap}
+button.tag{background:none;font-family:inherit;line-height:1.6;cursor:pointer}
 .embed.tt{width:192px;height:340px;max-width:100%;display:block;margin:0 auto 8px}
 .vid{width:auto;max-width:100%;max-height:340px;background:#000;border-radius:10px;display:block;margin:0 auto 8px}
 .content{flex:1;min-width:0}
@@ -89,9 +92,12 @@ body.athome .wrap{padding-top:4px}
 .item.sel{background:rgba(124,196,255,.10);border-radius:10px}
 #bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:15;display:none}
 #bar .in{max-width:680px;margin:0 auto}
-#bar button{padding:7px 10px;font-size:13px}
-body.hasbar .wrap{padding-bottom:150px}
-body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
+#bar .six{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+#bar .six button{height:46px;padding:0 4px;font-size:15px}
+#bar .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#bStatus{padding:3px 10px;font-size:12px}
+body.hasbar .wrap{padding-bottom:180px}
+body.hasbar #msg{bottom:calc(160px + env(safe-area-inset-bottom))}
 
 /* 홈: 카테고리 위에, 붙여넣기·저장은 엄지가 닿는 맨 아래에. ⇆ 로 왼손·오른손 */
 #sbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:6px 8px calc(8px + env(safe-area-inset-bottom));z-index:16;display:none;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
@@ -135,6 +141,17 @@ body.hassave #msg{bottom:calc(160px + env(safe-area-inset-bottom))}
 /* 모달 */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
 #modal .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;width:100%;max-width:420px;max-height:80vh;overflow:auto}
+#modal .box.sheet{display:flex;flex-direction:column;align-self:flex-end;max-height:90vh;max-height:90dvh;padding:10px 8px;overflow:hidden}
+.sheet .shead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.sheet .shead button{padding:4px 12px}
+.sheet #mc{flex:1;min-height:0;overflow:auto}
+.sheet .sfoot{display:flex;gap:6px;border-top:2px solid var(--ac);padding-top:8px;margin-top:6px}
+.sheet .sfoot button{flex:1;height:50px;font-size:17px}
+.sheet #mc .prow{padding:5px 0;gap:6px}
+.sheet #mc .prow:first-child{border-top:0}
+.sheet #mc .phead{flex-basis:54px;font-size:13px;padding:6px 0;line-height:1.25;word-break:keep-all}
+.sheet #mc .pchips{gap:6px}
+.sheet #mc .chip{padding:.36em .72em;font-size:14.5px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -215,15 +232,14 @@ body.hassave #msg{bottom:calc(160px + env(safe-area-inset-bottom))}
   </div>
 </div>
 <div id="bar"><div class="in">
-  <div class="sub" id="barInfo" style="margin-bottom:6px"></div>
-  <div class="row">
-    <button class="pri" id="bXls">📊 엑셀</button>
-    <button id="bShare">📤 링크 보내기</button>
+  <div class="top"><span class="sub" id="barInfo"></span><button id="bStatus">상태 바꾸기</button></div>
+  <div class="six">
     <button id="bCopy">📋 복사</button>
-    <button id="bMove">📁 폴더</button>
-    <button id="bStatus">상태</button>
     <button id="bDel" class="bad">삭제</button>
     <button id="bClear">해제</button>
+    <button id="bMove" class="pri">📁 폴더이동</button>
+    <button id="bXls">📊 엑셀</button>
+    <button id="bShare">📤 공유</button>
   </div>
 </div></div>
 <div id="fbar"><div class="in">
@@ -268,7 +284,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v20`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v21`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -658,6 +674,10 @@ function itemHtml(l){
     : `<div class="embedbox"></div>`;
   const mini = (yt || l.preview_url) ? "" : `<a class="thumb p-${l.platform}" href="${esc(l.url)}" target="_blank" rel="noopener" style="flex:0 0 44px;height:44px;font-size:22px">${P.icon}</a>`;
   const canPlay = !dead && !l.preview_url && (!!yt || l.platform==="tiktok");
+  const big = canPlay ? `<button class="big" data-a="play">▶ 재생</button>`
+    : `<a class="big" href="${esc(l.url)}" target="_blank" rel="noopener">↗ 열기</a>`;
+  // 폴더 이름표를 누르면 그 링크의 폴더를 바꾼다
+  const tags = (l.categories.length ? l.categories : ["＋ 폴더"]).map(c=>`<button class="tag" data-a="cat">${esc(c)}</button>`).join("");
   return `
   <div class="item${sel.has(l.id)?" sel":""}" data-id="${l.id}">
     <input type="checkbox" class="ck" ${sel.has(l.id)?"checked":""} aria-label="선택">
@@ -667,14 +687,17 @@ function itemHtml(l){
         ${mini}
         <span class="badge" style="background:${BADGE_BG[l.platform]||"#667"}">${P.icon} ${P.name}</span>
         <span class="tag st-${l.status}">${STATUS[l.status]||l.status}</span>
-        ${l.categories.map(c=>`<span class="tag">${esc(c)}</span>`).join("")}
+        ${tags}
       </div>
       <a class="u" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title||shortUrl(l.url))}</a>
       ${l.memo?`<div class="sub">${esc(l.memo)}</div>`:""}
       <div class="sub">${new Date(l.created_at).toLocaleDateString("ko-KR")}</div>
       <div class="acts">
-        ${canPlay?`<button data-a="play">▶ 재생</button>`:""}
-        <button data-a="st">상태</button><button data-a="dead">${dead?"↩ 되살리기":"🚫 삭제됨"}</button><button data-a="cat">폴더 이동</button><button data-a="memo">메모</button><button data-a="del" class="bad">삭제</button>
+        ${big}
+        <div class="two">
+          <button data-a="st">상태</button><button data-a="dead">${dead?"되살리기":"삭제됨"}</button>
+          <button data-a="memo">메모</button><button data-a="del" class="bad">삭제</button>
+        </div>
       </div>
     </div>
   </div>`;
@@ -695,11 +718,11 @@ async function tiktokId(u){
 }
 
 /* 영상 붙이기: 유튜브는 썸네일 자리를 영상으로 바꾼다. 틱톡은 ▶ 재생을 눌렀을 때만(틱톡이 삽입을 막아 둔 경우가 많음) */
-async function mountEmbed(box,l){
+async function mountEmbed(box,l,auto){
   if(l.platform==="youtube"){
     const id=youtubeId(l.url); if(!id) return;
     box._orig = box.innerHTML; box.dataset.on="1";
-    box.innerHTML=`<iframe class="embed${isShort(l)?" tt":""}" src="https://www.youtube-nocookie.com/embed/${esc(id)}?playsinline=1" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    box.innerHTML=`<iframe class="embed${isShort(l)?" tt":""}" src="https://www.youtube-nocookie.com/embed/${esc(id)}?playsinline=1${auto?"&autoplay=1":""}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   } else if(l.platform==="tiktok"){
     box._orig = box.innerHTML; box.dataset.on="1";
     box.innerHTML=`<div class="sub" style="margin-top:8px">틱톡 영상 불러오는 중…</div>`;
@@ -735,9 +758,10 @@ $("list").onclick = async (e)=>{
   const a=b.dataset.a;
   if(a==="play"){
     const box=it.querySelector(".embedbox");
-    if(box.dataset.on){ unmountEmbed(box); box.dataset.off="1"; return; }
-    delete box.dataset.off;
-    await mountEmbed(box,l);
+    if(box.dataset.play){ unmountEmbed(box); delete box.dataset.play; box.dataset.off="1"; b.textContent="▶ 재생"; return; }
+    if(box.dataset.on) unmountEmbed(box);
+    delete box.dataset.off; box.dataset.play="1"; b.textContent="■ 닫기";
+    await mountEmbed(box,l,true);
   } else if(a==="st"){
     const nx={new:"working",working:"done",done:"new"}[l.status]||"new";
     await patch(l,{status:nx});
@@ -791,7 +815,7 @@ $("bDel").onclick = async ()=>{
   links=links.filter(l=>!sel.has(l.id)); sel.clear(); render(); toast(`${ids.length}개를 삭제했어요.`);
 };
 $("bStatus").onclick = ()=>{
-  const box=$("modalBox");
+  const box=$("modalBox"); box.classList.remove("sheet");
   box.innerHTML=`<b>${sel.size}개의 상태를 바꿔요</b><div class="row" style="margin:12px 0"><button data-s="new">대기</button><button data-s="working">작업 중</button><button data-s="done">완료</button><button data-s="deleted">삭제됨</button></div><div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button></div>`;
   box.onclick=async(e)=>{
     const b=e.target.closest("button[data-s]"); if(!b) return;
@@ -804,47 +828,51 @@ $("bStatus").onclick = ()=>{
   box.querySelector("#mCancel").onclick=()=>$("modal").classList.add("hide");
   $("modal").classList.remove("hide");
 };
-$("bMove").onclick = ()=>{
-  const pickSet=new Set(); const box=$("modalBox");
-  const draw=()=>{
-    box.onclick=null;
-    box.innerHTML=`<b>${sel.size}개를 폴더로 이동</b><div class="sub" style="margin-top:4px">'추가'는 지금 폴더를 유지한 채 더하고, '교체'는 선택한 폴더로 바꿔요.</div><div id="mc" style="margin:10px 0"></div>
-      <div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button><button id="mAdd">추가</button><button class="pri" id="mSet">교체</button></div>`;
-    const mc=box.querySelector("#mc");
-    catPicker(mc, pickSet, draw);
-    box.querySelector("#mCancel").onclick=()=>$("modal").classList.add("hide");
-    const apply=async(mode)=>{
-      if(!pickSet.size) return toast("폴더를 하나 이상 고르세요.");
-      $("modal").classList.add("hide");
-      let n=0;
-      for(const l of picked()){
-        const next = mode==="add" ? [...new Set([...l.categories,...pickSet])] : [...pickSet];
-        const {error}=await sb.from("links").update({categories:next,updated_at:new Date().toISOString()}).eq("id",l.id);
-        if(!error){ l.categories=next; n++; }
-      }
-      sel.clear(); render(); toast(`${n}개를 이동했어요.`);
-    };
-    box.querySelector("#mAdd").onclick=()=>apply("add");
-    box.querySelector("#mSet").onclick=()=>apply("set");
-  };
-  draw(); $("modal").classList.remove("hide");
-};
-
-/* 폴더(카테고리) 이동 모달 */
-function openCatModal(l){
-  const sel=new Set(l.categories);
+function folderSheet(title, set, foot, show){
   const box=$("modalBox");
+  let touched=false;
+  const close=()=>{ $("modal").classList.add("hide"); box.classList.remove("sheet"); };
   const draw=()=>{
-    box.innerHTML=`<b>폴더 이동 / 분류</b><div class="sub" style="margin-top:4px">여러 폴더에 동시에 넣을 수 있어요.</div><div id="mc" style="margin:10px 0"></div>
-      <div class="row" style="justify-content:flex-end"><button id="mCancel">취소</button><button class="pri" id="mOk">저장</button></div>`;
+    const old=box.querySelector("#mc"), y=old ? old.scrollTop : 0;
+    box.onclick=null;
+    box.classList.add("sheet");
+    box.innerHTML=`<div class="shead"><b>${esc(title)}</b><button id="mX" aria-label="닫기">✕</button></div><div id="mc"></div>
+      <div class="sfoot${show(set,touched)?"":" hide"}"><button id="mCancel">취소</button>${foot.map((f,i)=>`<button data-f="${i}"${f.pri?' class="pri"':""}>${f.label}</button>`).join("")}</div>`;
     const mc=box.querySelector("#mc");
-    catPicker(mc, sel, draw);
-    box.querySelector("#mCancel").onclick=()=>$("modal").classList.add("hide");
-    box.querySelector("#mOk").onclick=async()=>{ $("modal").classList.add("hide"); await patch(l,{categories:[...sel]}); };
+    catPicker(mc, set, ()=>{ touched=true; draw(); });
+    mc.scrollTop=y;
+    box.querySelector("#mX").onclick=close;
+    box.querySelector("#mCancel").onclick=close;
+    box.querySelectorAll("button[data-f]").forEach(b=>b.onclick=()=>foot[b.dataset.f].run(close));
   };
   draw(); $("modal").classList.remove("hide");
 }
-$("modal").onclick=(e)=>{ if(e.target.id==="modal") $("modal").classList.add("hide"); };
+$("bMove").onclick = ()=>{
+  const pickSet=new Set();
+  const apply=async(mode,close)=>{
+    if(!pickSet.size) return toast("폴더를 하나 이상 고르세요.");
+    close();
+    let n=0;
+    for(const l of picked()){
+      const next = mode==="add" ? [...new Set([...l.categories,...pickSet])] : [...pickSet];
+      const {error}=await sb.from("links").update({categories:next,updated_at:new Date().toISOString()}).eq("id",l.id);
+      if(!error){ l.categories=next; n++; }
+    }
+    sel.clear(); render(); toast(mode==="add" ? `${n}개에 폴더를 추가했어요.` : `${n}개를 이동했어요.`);
+  };
+  folderSheet(`${sel.size}개를 폴더로 이동`, pickSet,
+    [{label:"추가",run:(c)=>apply("add",c)}, {label:"이동",pri:true,run:(c)=>apply("set",c)}],
+    (set)=>set.size>0);
+};
+
+/* 링크 하나의 폴더 바꾸기 */
+function openCatModal(l){
+  const set=new Set(l.categories);
+  folderSheet("폴더 바꾸기", set,
+    [{label:"저장",pri:true,run:async(close)=>{ close(); await patch(l,{categories:[...set]}); }}],
+    (s,touched)=>touched);
+}
+$("modal").onclick=(e)=>{ if(e.target.id==="modal"){ $("modal").classList.add("hide"); $("modalBox").classList.remove("sheet"); } };
 
 /* ---------- 저장 (홈) ---------- */
 function updateFound(){const n=extractUrls($("inp").value).length;$("found").textContent=n?`링크 ${n}개 인식`:"";syncSave();if(authed) updateSuggest();}
