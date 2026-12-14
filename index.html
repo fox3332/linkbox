@@ -37,18 +37,19 @@ button.bad{color:var(--bad)}
 .pchips{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:648px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:none;z-index:30}
 
-/* 홈의 카테고리 고르기는 촘촘하게: 스크롤 없이 한 화면에 */
-body.athome h1{font-size:15px;margin:0 0 6px}
-body.athome{padding-left:5px;padding-right:5px}
+/* 홈의 카테고리 고르기. --z 는 두 손가락으로 벌리거나 오므린 크기 (버튼이 커지면 줄이 다시 맞춰진다) */
+:root{--z:1}
+body.athome{padding-left:6px;padding-right:6px;touch-action:pan-x pan-y}
+body.athome h1{font-size:15px;margin:0}
 body.athome .wrap{padding-top:4px}
 #pickCats{margin-top:0!important}
-#home .card:first-child{padding:2px 6px 6px}
-#pickCats .prow{padding:3px 0;gap:4px}
+#home .card:first-of-type{padding:2px 6px 8px}
+#pickCats .prow{padding:5px 0;gap:6px}
 #pickCats .prow:first-child{border-top:0}
-#pickCats .phead{flex-basis:48px;font-size:11.5px;padding:3px 0;line-height:1.25;word-break:keep-all}
-#pickCats .pchips{gap:4px}
-#pickCats .chip{padding:3px 8px;font-size:12px;line-height:1.6}
-#pickCats>.chips{margin:4px 0 6px}
+#pickCats .phead{flex-basis:calc(54px * var(--z));font-size:calc(13px * var(--z));padding:6px 0;line-height:1.25;word-break:keep-all}
+#pickCats .pchips{gap:6px}
+#pickCats .chip{padding:.36em .72em;font-size:calc(14.5px * var(--z));line-height:1.5}
+#pickCats>.chips{margin:6px 0}
 
 /* 폴더 격자 */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
@@ -92,19 +93,23 @@ body.athome .wrap{padding-top:4px}
 body.hasbar .wrap{padding-bottom:150px}
 body.hasbar #msg{bottom:calc(120px + env(safe-area-inset-bottom))}
 
-/* 홈 화면 아래에 늘 떠 있는 입력 바: 붙여넣기 · 저장 (한 손으로 쓰기 편하게, 낮게) */
-#sbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:5px 8px calc(7px + env(safe-area-inset-bottom));z-index:16;display:none;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+/* 홈: 위=붙여넣기 바(따라다님) → 카테고리 → 아래=저장 버튼. ⇆ 로 왼손·오른손 */
+#lbar{position:sticky;top:0;z-index:12;background:var(--bg);display:flex;gap:6px;padding:6px 0}
+#lbar input{flex:1;min-width:0;height:48px;padding:0 10px}
+#lbar button{flex:0 0 auto;height:48px;padding:0 14px;white-space:nowrap}
+#lbar #sbarHand{width:38px;padding:0;color:var(--sub)}
+body.lefthand #lbar{flex-direction:row-reverse}
+#sbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--ac);padding:6px 10px calc(8px + env(safe-area-inset-bottom));z-index:16;display:none;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 #sbar .in{max-width:680px;margin:0 auto}
-#sbar .bar{display:flex;gap:6px}
-#sbar.left .bar{flex-direction:row-reverse}
-#sbar #sbarHand{width:34px;padding:0;color:var(--sub)}
-#sbar input{flex:1;min-width:0;height:44px;padding:0 10px}
-#sbar button{flex:0 0 auto;height:44px;padding:0 12px;white-space:nowrap}
-#sbar button:disabled{opacity:.4}
-#sbarInfo{color:var(--ac);font-weight:700;font-size:12px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sbar .bar{display:flex;justify-content:flex-end}
+body.lefthand #sbar .bar{justify-content:flex-start}
+body.lefthand #sbarInfo{text-align:left}
+#sbarSave{width:60%;height:50px;font-size:18px}
+#sbarSave:disabled{opacity:.4}
+#sbarInfo{color:var(--ac);font-weight:700;font-size:13px;margin-bottom:5px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sbarInfo:empty{display:none}
 body.hassave .wrap{padding-bottom:130px}
-body.hassave #msg{bottom:calc(100px + env(safe-area-inset-bottom))}
+body.hassave #msg{bottom:calc(110px + env(safe-area-inset-bottom))}
 
 /* 폴더 꾹 누르기 */
 .folder{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -152,6 +157,11 @@ body.hassave #msg{bottom:calc(100px + env(safe-area-inset-bottom))}
 
   <!-- 홈: 저장 + 폴더 -->
   <div id="home" class="hide">
+    <div id="lbar">
+      <button id="sbarHand" aria-label="왼손·오른손 버튼 위치 바꾸기">⇆</button>
+      <input id="sbarUrl" type="text" placeholder="링크 붙여넣기" autocomplete="off">
+      <button class="pri" id="sbarPaste">📋 붙여넣기</button>
+    </div>
     <div class="card">
       <textarea id="inp" class="hide" placeholder="링크(또는 공유 문구 통째로)를 붙여넣으세요. 여러 개도 돼요."></textarea>
       <div class="row hide">
@@ -231,12 +241,7 @@ body.hassave #msg{bottom:calc(100px + env(safe-area-inset-bottom))}
 </div></div>
 <div id="sbar"><div class="in">
   <div id="sbarInfo"></div>
-  <div class="bar">
-    <button id="sbarHand" aria-label="왼손·오른손 버튼 위치 바꾸기">⇆</button>
-    <input id="sbarUrl" type="text" placeholder="링크 붙여넣기" autocomplete="off">
-    <button id="sbarPaste">📋 붙여넣기</button>
-    <button class="pri" id="sbarSave">저장</button>
-  </div>
+  <div class="bar"><button class="pri" id="sbarSave">저장하기</button></div>
 </div></div>
 <div id="upZone"></div>
 <div id="msg"></div>
@@ -259,7 +264,7 @@ const DIAG = (()=>{
   const ref = document.referrer || "(없음)";
   const app = ref.startsWith("android-app://") ? "앱(인증됨)" : "브라우저 창(인증 안 됨?)";
   const mode = matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser";
-  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v17`;
+  return `진단 · 열린 방식: ${app} · 표시: ${mode} · 출처: ${ref} · 받은 주소 값: ${location.search ? location.search.slice(0,120) : "(없음)"} · 버전 v18`;
 })();
 let sb, cats = [], links = [];
 let pick = new Set(), fStatus = "all", fPlat = "all";
@@ -851,14 +856,24 @@ function syncSave(){
   $("sbarInfo").textContent = (n>1 ? `링크 ${n}개 ` : "") + (names ? "→ "+names : n ? "→ 미분류 (카테고리를 눌러 주세요)" : "");
 }
 $("sbarUrl").oninput=()=>{ $("inp").value=$("sbarUrl").value; updateFound(); };
-function setHand(h){ $("sbar").classList.toggle("left", h==="left"); }
+function setHand(h){ document.body.classList.toggle("lefthand", h==="left"); }
 try{ setHand(localStorage.getItem("hand")); }catch{}
 $("sbarHand").onclick=()=>{
-  const h=$("sbar").classList.contains("left") ? "right" : "left";
+  const h=document.body.classList.contains("lefthand") ? "right" : "left";
   setHand(h); try{ localStorage.setItem("hand",h); }catch{}
   toast(h==="left" ? "왼손용: 버튼을 왼쪽에 뒀어요." : "오른손용: 버튼을 오른쪽에 뒀어요.");
 };
-$("sbarPaste").onclick=async()=>{ $("sbarUrl").blur(); await $("btnPaste").onclick(); };
+$("sbarPaste").onclick=async()=>{ $("sbarUrl").blur(); await $("btnPaste").onclick(); scrollTo(0,0); };
+$("sbarUrl").addEventListener("paste",()=>setTimeout(()=>{ $("sbarUrl").blur(); scrollTo(0,0); },0));   // 붙여넣으면 맨 위 그대로
+
+/* 두 손가락으로 벌리면 버튼이 커지고 줄이 다시 맞춰진다 */
+let zoom=1, pinch=null;
+function setZoom(v){ zoom=Math.min(1.8,Math.max(0.8,v||1)); document.documentElement.style.setProperty("--z",zoom.toFixed(2)); }
+try{ setZoom(parseFloat(localStorage.getItem("zoom"))); }catch{}
+const gap=(t)=>Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
+document.addEventListener("touchstart",(e)=>{ if(e.touches.length===2 && route().t==="home") pinch={d:gap(e.touches),z:zoom}; },{passive:true});
+document.addEventListener("touchmove",(e)=>{ if(pinch && e.touches.length===2){ e.preventDefault(); setZoom(pinch.z*gap(e.touches)/pinch.d); } },{passive:false});
+document.addEventListener("touchend",(e)=>{ if(pinch && e.touches.length<2){ pinch=null; try{ localStorage.setItem("zoom",zoom.toFixed(2)); }catch{} } });
 $("sbarSave").onclick=async()=>{
   const b=$("sbarSave"); b.disabled=true;
   $("sbarUrl").blur();
@@ -869,7 +884,7 @@ $("q").oninput=renderHome;
 $("fq").oninput=render;
 $("btnPaste").onclick=async()=>{
   try{ $("inp").value=await navigator.clipboard.readText(); updateFound(); }
-  catch{ toast("붙여넣기 권한이 없어요. 아래 칸을 길게 눌러 붙여넣어 주세요."); }
+  catch{ toast("붙여넣기 권한이 없어요. 위 칸을 길게 눌러 붙여넣어 주세요."); }
 };
 async function saveUrls(urls, categories, memo){
   if(urls.some(isChannel)) await ensureRows(BENCH);
